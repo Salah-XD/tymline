@@ -77,3 +77,9 @@ def test_hill_town_is_not_swallowed_by_the_city(places):
 def test_old_takeout_is_refused(tmp_path):
     with pytest.raises(ValueError, match="Timeline export"):
         load(tmp_path, {"locations": []})
+
+
+def test_via_bends_the_longest_gap():
+    t = data.Trip(None, None, [], 0, "", [], [], [(10, 78), (10.1, 78), (12, 80)])
+    data.add_via(t, [(11.5, 79.9), (10.5, 79)])
+    assert t.route == [(10, 78), (10.1, 78), (10.5, 79), (11.5, 79.9), (12, 80)]

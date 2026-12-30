@@ -299,6 +299,15 @@ def fill_gaps(trips, home, gap=28):
         t.route = out
 
 
+def add_via(trip, via):
+    """Bend the longest straight stretch of a drawn route through the given points."""
+    r = trip.route
+    i = max(range(len(r) - 1), key=lambda k: haversine(r[k], r[k + 1]))
+    if haversine(r[i], via[0]) > haversine(r[i], via[-1]):
+        via = via[::-1]
+    r[i + 1:i + 1] = via
+
+
 def local_km(tl, trips):
     """(time, km) of every move that is not part of a trip."""
     spans = [(t.points[0][0], t.points[-1][0]) for t in trips]

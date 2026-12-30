@@ -18,6 +18,8 @@ def parser():
                    help="leave out trip N of --list (repeatable)")
     p.add_argument("--rename", action="append", default=[], metavar="N=NAME",
                    help="rename trip N of --list, e.g. --rename '3=Goa with friends' (repeatable)")
+    p.add_argument("--via", action="append", default=[], metavar="N=LAT,LNG;LAT,LNG",
+                   help="fix a GPS gap: bend the longest straight line of trip N through these points")
     p.add_argument("--hide-home", action="store_true", help="do not label your home town")
     p.add_argument("--home", metavar="LAT,LNG", help="set home yourself if it is detected wrongly")
     p.add_argument("--home-radius", type=float, default=35, metavar="KM",
@@ -55,7 +57,8 @@ def run(args):
               "where you are now. Use --include-latest to keep it.")
     if args.list:
         return
-    trips = [t for n, t in enumerate(trips, 1) if n not in args.skip]
+    numbered = dict(enumerate(trips, 1))
+    trips = [t for n, t in numbered.items() if n not in args.skip]
     if not trips:
         raise ValueError("Every trip was skipped.")
 
@@ -63,6 +66,11 @@ def run(args):
     town = places.near(home)
     centre = town[1:3] if town else (round(home[0], 1), round(home[1], 1))
     data.fill_gaps(trips, centre)
+    for v in args.via:
+        n, pts = v.split("=", 1)
+        trip = numbered.get(int(n))
+        if trip in trips:
+            data.add_via(trip, [tuple(map(float, p.split(","))) for p in pts.split(";")])
     n, regions, countries = data.count_places(tl, trips, home, places, args.home_radius)
     if len(countries) > 1:
         third = (len(countries), "COUNTRIES")

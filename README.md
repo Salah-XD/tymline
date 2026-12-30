@@ -53,6 +53,7 @@ Menu names vary a little between phones. The older Google Takeout format is not 
 | `--list` | Print the trips and stop |
 | `--rename '3=Goa with friends'` | Rename trip 3 (repeatable) |
 | `--skip 5` | Leave out trip 5 (repeatable) |
+| `--via '3=15.9,73.7;16.4,73.4'` | GPS gap drawn as a straight line on trip 3? Bend it through these points |
 | `--hide-home` | Do not label your home town |
 | `--seconds 28` | Aim for a video length |
 | `--hook 'line one\|line two\|big line'` | Change the opening text |
