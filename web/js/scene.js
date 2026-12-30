@@ -6,8 +6,29 @@ export const merc = p => {
   return [p[1] * Math.PI / 180 * R, Math.log(Math.tan(Math.PI / 4 + lat / 2)) * R];
 };
 export const ease = x => { x = Math.min(Math.max(x, 0), 1); return x * x * (3 - 2 * x); };
-export const GAP = .34;
 const DIST = 2300;
+const FPS = 30;
+
+// How much the camera takes part. follow: share of its aim given to the vehicle. push: zoom while
+// it moves. yaw: sway in degrees. breath: extra pull-back between trips.
+export const MOTIONS = {
+  Cinematic: { follow: .5, push: .74, yaw: 6, breath: .2 },
+  Gentle: { follow: .25, push: .88, yaw: 2.5, breath: .08 },
+  Still: { follow: 0, push: .97, yaw: 0, breath: 0 },
+};
+const mix = (a, b, f) => a + (b - a) * f;
+
+// Gaussian blur of a list along time or distance; the ends are held.
+function smooth(list, sigma) {
+  const r = Math.ceil(sigma * 3), K = [], n = list.length;
+  for (let k = -r; k <= r; k++) K.push(Math.exp(-k * k / (2 * sigma * sigma)));
+  const sum = K.reduce((a, b) => a + b);
+  return list.map((_, i) => {
+    let o = 0;
+    for (let k = -r; k <= r; k++) o += list[Math.max(0, Math.min(n - 1, i + k))] * K[k + r];
+    return o / sum;
+  });
+}
 
 export const FORMATS = {
   '9:16': { w: 1080, h: 1920, top: 0, foot: 0, card: 1180, credit: 1850, cy: 850 },
@@ -23,10 +44,13 @@ export const PALETTES = {
 };
 export const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
+// cam: [x, y, width, yaw, tilt]; the last two are optional.
 export function homography(cam, fmt, tilt) {
+  tilt = cam[4] ?? tilt;
+  const cy1 = Math.cos(cam[3] ?? 0), sy1 = Math.sin(cam[3] ?? 0);
   const s = fmt.w / cam[2], ct = Math.cos(tilt), sn = Math.sin(tilt), cx = fmt.w / 2, cy = fmt.cy;
   // Rows map (x, y, 1) in Mercator metres to homogeneous screen pixels.
-  const f = (a, b, c) => [a * s, -b * s, (-a * cam[0] + b * cam[1]) * s + c];
+  const f = (a, b, c) => { const A = s * (a * cy1 + b * sy1), B = s * (a * sy1 - b * cy1); return [A, B, c - A * cam[0] - B * cam[1]]; };
   return [f(DIST, -cx * sn, cx * DIST), f(0, DIST * ct - cy * sn, cy * DIST), f(0, -sn, DIST)];
 }
 
@@ -37,10 +61,12 @@ export function project(H, p) {
 
 // Point on the ground under a screen pixel.
 export function ground(cam, fmt, tilt, u, v) {
+  tilt = cam[4] ?? tilt;
   const s = fmt.w / cam[2], y0 = v - fmt.cy;
   const y = y0 * DIST / (DIST * Math.cos(tilt) + y0 * Math.sin(tilt));
   const x = (u - fmt.w / 2) * (DIST - y * Math.sin(tilt)) / DIST;
-  return [cam[0] + x / s, cam[1] - y / s];
+  const c = Math.cos(cam[3] ?? 0), n = Math.sin(cam[3] ?? 0);
+  return [cam[0] + (x * c + y * n) / s, cam[1] + (x * n - y * c) / s];
 }
 
 function thin(xy, tol) {
@@ -53,6 +79,22 @@ function thin(xy, tol) {
   return out;
 }
 
+// Even steps along the route with corners rounded, so nothing on it moves in jerks.
+function round(xy) {
+  const dist = [0];
+  for (let k = 1; k < xy.length; k++) dist.push(dist[k - 1] + Math.hypot(xy[k][0] - xy[k - 1][0], xy[k][1] - xy[k - 1][1]));
+  const len = dist[dist.length - 1], n = Math.round(Math.max(60, Math.min(900, len / 1200))), even = [];
+  if (!len) return xy;
+  for (let i = 0, k = 1; i <= n; i++) {
+    const d = i / n * len;
+    while (k < xy.length - 1 && dist[k] < d) k++;
+    const u = (d - dist[k - 1]) / (dist[k] - dist[k - 1] || 1);
+    even.push([mix(xy[k - 1][0], xy[k][0], u), mix(xy[k - 1][1], xy[k][1], u)]);
+  }
+  const s = n * .0045, x = smooth(even.map(p => p[0]), s), y = smooth(even.map(p => p[1]), s);
+  return even.map((p, i) => (i && i < n ? [x[i], y[i]] : p));
+}
+
 export class Scene {
   // trips: only the ones to show. local: moves outside trips.
   constructor(trips, home, local, stats, opt) {
@@ -63,29 +105,65 @@ export class Scene {
     const colors = opt.palette === 'One colour' ? [opt.color] : PALETTES[opt.palette];
     let done = 0, prev = -Infinity;
     this.trips = trips.map((t, i) => {
-      const xy = thin(t.route.map(merc), 500), dist = [0];
+      const xy = round(thin(t.route.map(merc), 500)), dist = [0];
       for (let k = 1; k < xy.length; k++) dist.push(dist[k - 1] + Math.hypot(xy[k][0] - xy[k - 1][0], xy[k][1] - xy[k - 1][1]));
       const len = dist[dist.length - 1] || 1;
       const start = done + local.reduce((s, m) => s + (m.a < t.t0 && m.a >= prev ? m.km : 0), 0);
       prev = t.t0;
       done = start + t.km;
       const stops = t.stops.map(s => {
-        const q = merc(s.p), d = xy.map(p => Math.hypot(p[0] - q[0], p[1] - q[1])), near = Math.max(Math.min(...d) * 1.3, 9000);
-        return { name: s.name, q, at: dist[d.findIndex(v => v <= near)] / len };
+        const q = merc(s.p), d = xy.map(p => Math.hypot(p[0] - q[0], p[1] - q[1])), least = Math.min(...d), near = Math.max(least * 1.3, 9000);
+        return { name: s.name, q, at: dist[d.findIndex(v => v <= near)] / len, rest: dist[d.indexOf(least)] / len };
       });
       return { name: t.name, date: t.date, km: t.km, km0: start, km1: done, xy, dist, len, stops, color: rgb(t.color || colors[i % colors.length]),
         modes: t.vehicle && t.vehicle !== 'auto' ? [[0, t.vehicle]] : t.modes };
     });
     this.total = done + local.reduce((s, m) => s + (m.a >= prev ? m.km : 0), 0);
     const longest = Math.max(...this.trips.map(t => t.len));
-    const raw = this.trips.map(t => 1.05 + .85 * Math.sqrt(t.len / longest));
-    const room = opt.seconds - this.intro - this.outro - GAP * raw.length;
+    const raw = this.trips.map(t => 1.15 + .85 * Math.sqrt(t.len / longest)), free = opt.seconds - this.intro - this.outro;
+    this.gap = Math.max(.25, Math.min(.8, .24 * free / raw.length));
+    const room = free - this.gap * raw.length;
     const scale = Math.max(.3, room / raw.reduce((a, b) => a + b, 0));
     let now = this.intro;
-    this.trips.forEach((t, i) => { t.t0 = now; t.dur = raw[i] * scale; now += t.dur + GAP; });
+    this.trips.forEach((t, i) => { t.t0 = now; t.dur = raw[i] * scale; now += t.dur + this.gap; this.pace(t); });
     this.end = now;
     this.duration = now + this.outro;
     this.cameras();
+  }
+
+  // Speed along one trip: pull away, brake into each stop, rest, and head home a little quicker.
+  pace(trip) {
+    const N = 400, rests = trip.stops.map(s => s.rest).filter(r => r > .03 && r < .97), last = Math.max(0, ...rests), time = [0];
+    const speed = d => Math.max(.25, Math.min(1, ...[0, ...rests, 1].map(a => Math.sqrt(Math.abs(d - a) / .1)))) * (last && d > last ? 1.15 : 1);
+    for (let i = 1; i <= N; i++) time.push(time[i - 1] + 1 / speed((i - .5) / N));
+    for (const r of rests) { const i = Math.round(r * N), wait = .1 * N; for (let k = i; k <= N; k++) time[k] += wait; }
+    const all = time[N], n = Math.max(8, Math.round(trip.dur * 60)), f = [];
+    for (let i = 0, k = 1; i <= n; i++) {
+      const at = i / n * all;
+      while (k < N && time[k] < at) k++;
+      f.push((k - 1 + (at - time[k - 1]) / (time[k] - time[k - 1])) / N);
+    }
+    const s = smooth(f, n * .03);
+    trip.f = s.map(v => (v - s[0]) / (s[n] - s[0]));
+    for (const p of trip.stops) p.t = trip.t0 + Math.max(0, trip.f.findIndex(v => v >= p.at - .001)) / n * trip.dur;
+    // Heading of the vehicle, turning over time rather than flipping.
+    const xs = trip.xy.map(p => p[0]), ys = trip.xy.map(p => p[1]);
+    const reach = .012 * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / trip.len, turn = [];
+    for (const v of trip.f) {
+      const a = this.position(trip, Math.max(0, v - reach)), b = this.position(trip, Math.min(1, v + reach)), was = turn[turn.length - 1];
+      let h = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      if (was !== undefined) {
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) < reach * trip.len * .5) h = was;
+        h = was + Math.atan2(Math.sin(h - was), Math.cos(h - was));
+      }
+      turn.push(h);
+    }
+    trip.heading = smooth(turn, 17);
+  }
+
+  heading(trip, t) {
+    const x = Math.max(0, Math.min(1, (t - trip.t0) / trip.dur)) * (trip.heading.length - 1), i = Math.min(Math.floor(x), trip.heading.length - 2);
+    return mix(trip.heading[i], trip.heading[i + 1], x - i);
   }
 
   fit(points, safe, min) {
@@ -112,35 +190,72 @@ export class Scene {
     const last = opt.cardOn ? fmt.card - 70 : fmt.h - 160;
     this.final = this.fit(this.trips.flatMap(t => t.xy), [150, Math.max(90, 330 + fmt.top * 1.4), 930, last], min);
     for (const t of this.trips) t.cam = this.fit(t.xy, [130, top, 950, foot], min);
-    const open = [this.final[0], this.final[1], this.final[2] * 1.12];
-    const STEP = 1 / 30, n = Math.ceil(this.duration / STEP) + 1, raw = [];
+    const how = MOTIONS[opt.motion] ?? MOTIONS.Cinematic, yaw = how.yaw * Math.PI / 180, n = Math.ceil(this.duration * FPS) + 1;
+    const wide = Math.min(this.final[2] * (how.follow ? 1.75 : 1.12), Math.max(this.final[2], WORLD * .8)), raw = [];
     for (let i = 0; i < n; i++) {
-      const t = i * STEP;
-      let [cur, f] = this.state(t), c;
-      if (t > this.end - .2) c = this.final;
-      else if (t < this.intro * .45) c = open;
-      else {
-        if (cur < 0 || (f >= 1 && cur + 1 < this.trips.length)) { cur++; f = 0; }
-        const trip = this.trips[cur], p = this.position(trip, f);
-        c = [trip.cam[0] * .85 + p[0] * .15, trip.cam[1] * .85 + p[1] * .15, trip.cam[2] * .97];
+      const t = i / FPS;
+      let c;
+      if (t > this.end - .15) {
+        // The closing view keeps drifting out, just enough not to look frozen.
+        c = [this.final[0], this.final[1], this.final[2] * (how.follow ? mix(.965, 1, (t - this.end) / this.outro) : 1), 0];
+      } else if (t < this.intro * .7) {
+        c = [this.final[0], this.final[1], wide * (this.final[2] * 1.08 / wide) ** ease(t / this.intro), -yaw * .8];
+      } else {
+        let k = this.trips.findIndex(v => t < v.t0 + v.dur + this.gap / 2);
+        if (k < 0) k = this.trips.length - 1;
+        const trip = this.trips[k], u = Math.max(0, Math.min(1, (t - trip.t0) / trip.dur)), p = this.position(trip, this.along(trip, t));
+        const on = ease(u / .22) * ease((1 - u) / .22), follow = how.follow * on, mid = trip.t0 - this.gap / 2;
+        const apart = k ? Math.exp(-(((t - mid) / .55) ** 2)) : 0;
+        c = [mix(trip.cam[0], p[0], follow), mix(trip.cam[1], p[1], follow),
+          Math.max(min * .9, trip.cam[2] * mix(.97, how.push, on)) * (1 + how.breath * apart), yaw * (2 * u - 1) * (k % 2 ? -1 : 1)];
       }
-      raw.push([c[0], c[1], Math.log(c[2])]);
+      // Start looking straight down, then lean into the tilted view.
+      raw.push([c[0], c[1], Math.log(c[2]), c[3], how.follow ? this.tilt * mix(.25, 1, ease((t - .3) / this.intro)) : this.tilt]);
     }
-    // Gaussian smoothing makes every move glide.
-    const S = 11, K = [];
-    for (let k = -40; k <= 40; k++) K.push(Math.exp(-k * k / (2 * S * S)));
-    const sum = K.reduce((a, b) => a + b);
-    this.cams = raw.map((_, i) => {
-      const o = [0, 0, 0];
-      for (let k = -40; k <= 40; k++) { const c = raw[Math.max(0, Math.min(n - 1, i + k))]; for (let d = 0; d < 3; d++) o[d] += c[d] * K[k + 40] / sum; }
-      return o;
-    });
+    const glide = () => {
+      const tracks = [0, 1, 2, 3, 4].map(d => smooth(raw.map(r => r[d]), how.follow ? 17 : 12));
+      this.cams = raw.map((_, i) => tracks.map(v => v[i]));
+    };
+    glide();
+    // Wherever the vehicle, or a stop it has just reached, would leave the frame, aim nearer to it and glide again.
+    const box = [130, top - 60, 950, foot + 20];
+    for (let pass = 0; pass < 6; pass++) {
+      let off = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / FPS, [k, f] = this.state(t);
+        if (k < 0 || t > this.end - .3) continue;
+        const trip = this.trips[k], cam = this.camera(t), H = homography(cam, fmt, this.tilt);
+        const outside = p => {
+          const [x, y] = project(H, p), u = Math.max(box[0], Math.min(box[2], x)), v = Math.max(box[1], Math.min(box[3], y));
+          return x === u && y === v ? null : [x, y, u, v];
+        };
+        const car = outside(this.position(trip, f));
+        if (car) {
+          const a = ground(cam, fmt, this.tilt, car[0], car[1]), b = ground(cam, fmt, this.tilt, car[2], car[3]);
+          raw[i][0] += (a[0] - b[0]) * 1.3; raw[i][1] += (a[1] - b[1]) * 1.3;
+          off++;
+        }
+        // Make room for the stop by pulling back, so the two never tug at the camera.
+        for (const p of trip.stops) {
+          const o = t > p.t && t < p.t + 1.4 && outside(p.q);
+          if (o) { raw[i][2] += Math.min(.12, Math.hypot(o[0] - o[2], o[1] - o[3]) / 700); off++; }
+        }
+      }
+      if (!off) break;
+      glide();
+    }
   }
 
   camera(t) {
-    const x = Math.min(Math.max(t, 0) * 30, this.cams.length - 1), i = Math.min(Math.floor(x), this.cams.length - 2), f = x - i;
-    const [a, b] = [this.cams[i], this.cams[i + 1]], m = d => a[d] + (b[d] - a[d]) * f;
-    return [m(0), m(1), Math.exp(m(2))];
+    const x = Math.min(Math.max(t, 0) * FPS, this.cams.length - 1), i = Math.min(Math.floor(x), this.cams.length - 2), f = x - i;
+    const [a, b] = [this.cams[i], this.cams[i + 1]], m = d => mix(a[d], b[d], f);
+    return [m(0), m(1), Math.exp(m(2)), m(3), m(4)];
+  }
+
+  // Share of the trip's route covered at time t.
+  along(trip, t) {
+    const x = Math.max(0, Math.min(1, (t - trip.t0) / trip.dur)) * (trip.f.length - 1), i = Math.min(Math.floor(x), trip.f.length - 2);
+    return mix(trip.f[i], trip.f[i + 1], x - i);
   }
 
   position(trip, f) {
@@ -155,7 +270,7 @@ export class Scene {
     for (let i = 0; i < this.trips.length; i++) {
       const trip = this.trips[i];
       if (t < trip.t0) return [i - 1, 1];
-      if (t <= trip.t0 + trip.dur) { const u = (t - trip.t0) / trip.dur; return [i, .55 * u + .45 * ease(u)]; }
+      if (t <= trip.t0 + trip.dur) return [i, this.along(trip, t)];
     }
     return [this.trips.length - 1, 1];
   }

@@ -104,6 +104,7 @@
       <div class="row two">
         <label>Route colours <select data-opt="palette"><option>Neon</option><option>Sunset</option><option>Ocean</option><option>Forest</option><option>One colour</option></select></label>
         <label>Map <select data-opt="look" id="look"></select></label>
+        <label>Camera <select data-opt="motion"><option>Cinematic</option><option>Gentle</option><option>Still</option></select></label>
         <label data-show="palette=One colour">Route colour <input type="color" data-opt="color"></label>
         <label>Highlight colour <input type="color" data-opt="accent"></label>
       </div>
@@ -123,8 +124,9 @@
         <label>Shape <select data-opt="format"><option value="9:16">9:16 Reels, Shorts, TikTok</option><option value="4:5">4:5 Instagram post</option><option value="1:1">1:1 Square</option></select></label>
         <label>Quality <select id="quality"><option value="1080">1080p</option><option value="720">720p, faster</option></select></label>
         <label>Frames per second <select id="fps"><option>30</option><option>60</option></select></label>
-        <label>Length <output id="lenout"></output><input type="range" data-opt="seconds" min="12" max="90" step="1"></label>
+        <label>Length <output id="lenout"></output><input type="range" data-opt="seconds" min="12" max="150" step="1"></label>
       </div>
+      <p class="sub">A longer video moves more slowly.</p>
       <p><strong id="size"></strong> <span class="sub">30 fps makes a smaller file and is enough for Reels.</span></p>
       <p class="sub">There is no sound. Add a trending song inside Instagram when you post.</p>
     </details>

@@ -1,5 +1,5 @@
 // Draws one frame: map, routes, vehicle, labels, counter and cards.
-import { ease, GAP, homography, project } from './scene.js';
+import { ease, homography, project } from './scene.js';
 
 const F = {
   small: '600 30px Inter', num: '700 118px "Inter Display"', unit: '700 54px "Inter Display"', tag: '700 32px Inter',
@@ -68,7 +68,7 @@ export class Painter {
     this.routes(g, M, cur, f, t, final);
     this.scrims(g, out);
     if (opt.labelsOn) this.labels(g, M, cur, f, t, final);
-    if (cur >= 0 && f < 1 && !final && opt.vehicleOn) this.car(g, M, s.trips[cur], f);
+    if (cur >= 0 && !final && opt.vehicleOn) this.car(g, M, s.trips[cur], f, t);
     if (t < s.intro + .1) this.opening(g, t);
     if (opt.counterOn) this.counter(g, t, cur, f, out);
     if (opt.tripOn && cur >= 0 && out > 0) this.footer(g, t, cur, f, out);
@@ -102,21 +102,19 @@ export class Painter {
   routes(g, M, cur, f, t, final) {
     const s = this.scene, k = s.opt.lineWidth, glow = s.opt.glow;
     for (let j = 0; j <= cur; j++) {
-      const trip = s.trips[j], active = j === cur && !final;
-      const fade = active ? 1 : final ? .85 : Math.max(.45, 1 - (t - trip.t0 - trip.dur) * 1.6);
+      const trip = s.trips[j], age = t - trip.t0 - trip.dur, live = 1 - ease(age / (s.gap + .5));
+      const rest = .45 + .4 * ease((t - s.end + .2) / .9), fade = rest + (1 - rest) * live;
       if (j === cur && f < 1) { const p = s.position(trip, f); this.path(g, M, trip.xy, p[2] + 1, p); }
       else this.path(g, M, trip.xy);
       g.globalCompositeOperation = 'lighter';
-      for (const [w, a] of active ? [[64, .035], [46, .05], [32, .08], [20, .15], [13, .25]] : [[26, .06], [15, .13]]) {
-        g.lineWidth = w * k;
-        g.strokeStyle = css(trip.color, a * fade * glow);
-        g.stroke();
-      }
+      const strokes = (list, a) => { if (a > .01) for (const [w, b] of list) { g.lineWidth = w * k; g.strokeStyle = css(trip.color, b * a * glow); g.stroke(); } };
+      strokes([[64, .035], [46, .05], [32, .08], [20, .15], [13, .25]], live);
+      strokes([[26, .06], [15, .13]], (1 - live) * fade);
       g.globalCompositeOperation = 'source-over';
-      g.lineWidth = (active ? 8 : 5) * k;
-      g.strokeStyle = css(trip.color, active ? 1 : fade);
+      g.lineWidth = (5 + 3 * live) * k;
+      g.strokeStyle = css(trip.color, fade);
       g.stroke();
-      if (active) { g.lineWidth = 3 * k; g.strokeStyle = css(trip.color.map(v => v * .35 + 166)); g.stroke(); }
+      if (live > .01) { g.lineWidth = 3 * k; g.strokeStyle = css(trip.color.map(v => v * .35 + 166), live); g.stroke(); }
     }
   }
 
@@ -208,19 +206,31 @@ export class Painter {
     }
     this.boxes = [];
     if (opt.homeOn && opt.homeName) this.label(g, M, opt.homeName, s.home, WHITE, ease((t - s.intro + .9) / .4));
-    if (cur >= 0) for (const p of s.trips[cur].stops) if (f >= p.at - .01) this.label(g, M, p.name, p.q, s.trips[cur].color, 1);
+    if (cur < 0) return;
+    const trip = s.trips[cur], leave = 1 - ease((t - trip.t0 - trip.dur) / s.gap);
+    for (const p of trip.stops) {
+      if (t < p.t) continue;
+      const u = (t - p.t) / .9;
+      if (u < 1) { // a ring spreads out on arrival
+        const [x, y] = project(M, p.q);
+        g.beginPath(); g.arc(x, y, 12 + 62 * (1 - (1 - u) ** 3), 0, 7);
+        g.lineWidth = 4 * (1 - u) + 1; g.strokeStyle = css(trip.color, .8 * (1 - u)); g.stroke();
+      }
+      this.label(g, M, p.name, p.q, trip.color, ease((t - p.t) / .45) * leave);
+    }
   }
 
-  car(g, M, trip, f) {
-    const s = this.scene, step = 12e3 / trip.len;
+  car(g, M, trip, f, t) {
+    const s = this.scene, shown = ease((t - trip.t0) / .3) * ease((trip.t0 + trip.dur + .1 - t) / .3);
+    if (shown < .02) return;
     let mode = trip.modes[0]?.[1] ?? 'IN_PASSENGER_VEHICLE';
     for (const [at, m] of trip.modes) if (at <= f) mode = m;
-    const a = project(M, s.position(trip, Math.max(f - step, 0))), b = project(M, s.position(trip, Math.min(f + step, 1)));
-    const [x, y] = project(M, s.position(trip, f)), k = s.opt.vehicleSize;
+    const p = s.position(trip, f), h = s.heading(trip, t), far = s.camera(t)[2] * .02, k = s.opt.vehicleSize * shown;
+    const [x, y] = project(M, p), b = project(M, [p[0] + Math.cos(h) * far, p[1] + Math.sin(h) * far]);
     g.save();
     g.translate(x, y);
     g.scale(k, k);
-    g.rotate(Math.hypot(b[0] - a[0], b[1] - a[1]) > 2 ? Math.atan2(b[0] - a[0], a[1] - b[1]) : 0);
+    g.rotate(Math.atan2(b[0] - x, y - b[1]));
     g.translate(-60, -60);
     g.shadowColor = 'rgba(0,0,0,.6)';
     g.shadowBlur = 10;
@@ -281,7 +291,7 @@ export class Painter {
     else {
       const trip = s.trips[cur], next = s.trips[cur + 1];
       km = trip.km0 + f * trip.km;
-      if (f >= 1 && next) km += ease((t - trip.t0 - trip.dur) / GAP) * (next.km0 - trip.km1);
+      if (f >= 1 && next) km += ease((t - trip.t0 - trip.dur) / s.gap) * (next.km0 - trip.km1);
     }
     this.text(g, fmt.w / 2, 268 + fmt.top, opt.counterTitle, F.small, WHITE, a * .8, 'center');
     this.number(g, 384 + fmt.top, km, WHITE, a);
@@ -289,7 +299,8 @@ export class Painter {
 
   footer(g, t, cur, f, out) {
     const s = this.scene, trip = s.trips[cur], n = s.trips.length, y = this.scene.fmt.foot;
-    const u = ease((t - trip.t0) / .2), a = u * out, dy = (1 - u) * 18 + y;
+    const gone = cur + 1 < n ? 1 - ease((t - trip.t0 - trip.dur - s.gap * .45) / (s.gap * .5)) : 1;
+    const u = ease((t - trip.t0) / .4), a = u * out * gone, dy = (1 - u) * 18 + y;
     this.text(g, 80, 1392 + dy, `TRIP ${cur + 1} OF ${n}`, F.tag, trip.color, a);
     g.font = F.title;
     const w = g.measureText(trip.name).width;

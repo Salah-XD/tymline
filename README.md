@@ -11,6 +11,7 @@ Turn your Google Maps Timeline into the vertical travel-map video that is all ov
 <p align="center"><sub>The demo traveller is made up.</sub></p>
 
 - 🛰️ Real satellite imagery with 3D-looking terrain, from free and open data
+- 🎥 A camera that follows you, slows into each stop and pulls back between trips
 - 🌈 One glowing colour per trip, with a live km counter
 - 🏍️ Bike, car, bus, train, ferry and plane icons, taken from your own data
 - 📊 Final card with total km, trips, places and states or countries
@@ -41,7 +42,7 @@ Menu names vary a little between phones. The older Google Takeout format is not 
 
 ## Use it from the command line
 
-The Python version makes the same video with sharper imagery outside South Asia. You need Python 3.10 or newer.
+The Python version makes a similar video, with simpler camera moves and fewer settings, but with sharper imagery outside South Asia. You need Python 3.10 or newer.
 
 ```bash
 git clone https://github.com/Salah-XD/timeline-animator

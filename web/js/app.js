@@ -10,7 +10,7 @@ const VEHICLES = { auto: 'Auto', MOTORCYCLING: 'Motorbike', IN_PASSENGER_VEHICLE
 const defaults = () => ({
   hookOn: true, hook: '', punch: 'So I mapped every KM', counterOn: true, counterTitle: '', tripOn: true, datesOn: true, labelsOn: true,
   homeOn: true, homeName: '', cardOn: true, cardTitle: '', unit: 'km', handle: '', palette: 'Neon', color: '#ffd21f', accent: '#ffd21f',
-  look: 'Satellite', vehicleOn: true, bordersOn: true, lineWidth: 1, glow: 1, vehicleSize: 1, brightness: 1, tilt: 33, zoom: 1, format: '9:16', seconds: 30,
+  look: 'Satellite', vehicleOn: true, bordersOn: true, lineWidth: 1, glow: 1, vehicleSize: 1, brightness: 1, tilt: 33, zoom: 1, motion: 'Cinematic', format: '9:16', seconds: 30,
 });
 let opt = defaults(), photo = null, map, places, borderIndex = [], painter = null;
 let file = null;  // { all, sample }
@@ -90,7 +90,7 @@ function analyse(year) {
   const auto = { hook: `I thought I barely\ntravelled in ${year}…`, counterTitle: `TOTAL DISTANCE ${year}`, cardTitle: `TRAVELLED IN ${year}`, homeName: town?.name ?? '' };
   for (const [k, v] of Object.entries(auto)) if (!opt[k] || opt[k] === lastAuto[k]) opt[k] = v;
   lastAuto = auto;
-  opt.seconds = Math.round(Math.min(60, Math.max(20, 9 + 1.9 * trips.filter(t => t.on).length)));
+  opt.seconds = Math.round(Math.min(80, Math.max(26, 12 + 4.5 * trips.filter(t => t.on).length)));
   syncControls();
   listTrips();
   player.t = 0;

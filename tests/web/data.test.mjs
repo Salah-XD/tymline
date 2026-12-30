@@ -87,3 +87,25 @@ test('the world samples are read as real trips abroad', () => {
   }
   assert.deepEqual(count, { 'americas-from-new-york.json': 6, 'asia-pacific-africa-from-singapore.json': 11, 'europe-from-london.json': 8 });
 });
+
+test('motion is smooth and the vehicle stays in frame', () => {
+  for (const f of ['web/data/sample.json', ...readdirSync(root + 'examples/world').map(n => 'examples/world/' + n)]) {
+    const { tl, home, trips } = analyse(readFileSync(root + f, 'utf8')), centre = places.near(home).p;
+    D.fillGaps(trips, centre);
+    for (const motion of ['Cinematic', 'Gentle', 'Still']) {
+      const s = new Scene(trips, centre, D.localMoves(tl, trips), [], { ...OPT, seconds: 48, motion });
+      let was = null;
+      for (let t = s.intro; t < s.end - .3; t += 1 / 30) {
+        const [k, share] = s.state(t);
+        if (k < 0) continue;
+        const [x, y] = project(homography(s.camera(t), s.fmt, s.tilt), s.position(s.trips[k], share)), turn = s.heading(s.trips[k], t);
+        assert.ok(x > 40 && x < 1040 && y > 330 && y < 1400, `${f} ${motion} ${t.toFixed(1)} s: ${x | 0},${y | 0}`);
+        if (was?.k === k) {
+          assert.ok(Math.hypot(x - was.x, y - was.y) < 80, `${f} ${motion} jumps at ${t.toFixed(1)} s`);
+          assert.ok(Math.abs(turn - was.turn) < .35, `${f} ${motion} flips at ${t.toFixed(1)} s`);
+        }
+        was = { k, x, y, turn };
+      }
+    }
+  }
+});

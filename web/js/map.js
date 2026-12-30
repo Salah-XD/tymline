@@ -68,7 +68,7 @@ export class TileMap {
     const c = [[0, 0], [fmt.w, 0], [0, fmt.h], [fmt.w, fmt.h]].map(([u, v]) => ground(cam, fmt, tilt, u, v));
     const x0 = Math.min(...c.map(p => p[0])), x1 = Math.max(...c.map(p => p[0]));
     const y0 = Math.min(...c.map(p => p[1])), y1 = Math.max(...c.map(p => p[1]));
-    const s = fmt.w / cam[2], out = [];
+    const s = fmt.w / cam[2], out = [], W = homography(cam, fmt, tilt)[2], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const visit = (z, x, y, turn) => {
       const key = `${z}/${x}/${y}`;
       if (!this.have.has(key)) return;
@@ -76,8 +76,9 @@ export class TileMap {
       if (w > x1 || w + size < x0 || n < y0 || n - size > y1) return;
       out.push([z, x, y, key, turn]);
       // Distance shrinks tiles towards the horizon.
-      const near = Math.max(0, (Math.max(n - size, y0) - cam[1]) * s * Math.sin(tilt));
-      if (z < this.maxZ && size * s * 2300 / (2300 + near) > sharp) {
+      let near = Infinity;
+      for (const X of [clamp(w, x0, x1), clamp(w + size, x0, x1)]) for (const Y of [clamp(n, y0, y1), clamp(n - size, y0, y1)]) near = Math.min(near, W[0] * X + W[1] * Y + W[2]);
+      if (z < this.maxZ && size * s * 2300 / Math.max(near, 800) > sharp) {
         for (let i = 0; i < 4; i++) visit(z + 1, 2 * x + (i & 1), 2 * y + (i >> 1), turn);
       }
     };
