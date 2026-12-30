@@ -1,11 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": null,
+  "buildCommand": "node tools/pack_site.mjs",
   "installCommand": null,
-  "outputDirectory": "web",
+  "outputDirectory": "dist",
   "headers": [
-    { "source": "/tiles/(.*).webp", "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=31536000" }] },
+    { "source": "/tiles/(.*).bin", "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000, stale-while-revalidate=31536000" }] },
     { "source": "/fonts/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000" }] },
     {
       "source": "/(.*)",

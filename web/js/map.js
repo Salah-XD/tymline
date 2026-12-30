@@ -17,7 +17,9 @@ export const LOOKS = {
 const SEA = [.018, .05, .095];
 
 export class TileMap {
-  constructor(index, base = 'tiles/') {
+  constructor({ packed, ...index }, base = 'tiles/') {
+    this.packed = packed; // the hosted site groups tiles in fours, see tools/pack_site.mjs
+    this.packs = new Map();
     this.base = base;
     this.have = new Set();
     this.maxZ = 0;
@@ -84,14 +86,15 @@ export class TileMap {
     return out.sort((a, b) => a[0] - b[0]);
   }
 
-  async load(scene, onprogress) {
+  // `sharp`: largest tile size on screen, in video pixels. Bigger is blurrier and lighter.
+  async load(scene, onprogress, sharp = 700) {
     const need = sharp => {
       const keys = new Set();
       for (let t = 0; t <= scene.duration; t += .1) for (const v of this.visible(scene.camera(t), scene.fmt, scene.tilt, sharp)) keys.add(v[3]);
       return keys;
     };
     let keys;
-    for (this.sharp = 700; ; this.sharp *= 1.3) { keys = need(this.sharp); if (keys.size <= this.budget || this.sharp > 4000) break; }
+    for (this.sharp = sharp; ; this.sharp *= 1.3) { keys = need(this.sharp); if (keys.size <= this.budget || this.sharp > 4000) break; }
     for (const [k, tex] of this.textures) if (!keys.has(k)) { this.gl?.deleteTexture(tex); this.textures.delete(k); }
     const todo = [...keys].filter(k => !this.textures.has(k)).sort((a, b) => a[0] - b[0]);
     let done = 0, failed = 0;
@@ -102,15 +105,30 @@ export class TileMap {
         onprogress?.(++done / (done + todo.length));
       }
     };
-    await Promise.all(Array.from({ length: 8 }, worker));
+    await Promise.all(Array.from({ length: 6 }, worker));
+    this.packs.clear();
     return failed;
   }
 
-  async fetchTile(key, tries = 3) {
+  // Address of one tile's image, from its own file or cut out of a pack.
+  async source(key) {
+    if (!this.packed) return this.base + key + '.webp';
+    const [z, x, y] = key.split('/').map(Number), name = `${z}/${x >> 1}/${y >> 1}.bin`;
+    if (!this.packs.has(name)) {
+      this.packs.set(name, fetch(this.base + name).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }));
+      this.packs.get(name).catch(() => this.packs.delete(name));
+    }
+    const data = await this.packs.get(name), sizes = new Uint32Array(data, 0, 4), i = (x & 1) + 2 * (y & 1);
+    const start = 16 + sizes.slice(0, i).reduce((a, b) => a + b, 0);
+    return URL.createObjectURL(new Blob([new Uint8Array(data, start, sizes[i])], { type: 'image/webp' }));
+  }
+
+  async fetchTile(key, tries = 4) {
     for (let i = 0; i < tries; i++) {
+      let src = '';
       try {
         const img = new Image();
-        img.src = this.base + key + '.webp';
+        img.src = src = await this.source(key);
         await img.decode();
         const gl = this.gl;
         if (!gl) return false;
@@ -124,7 +142,7 @@ export class TileMap {
         if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4);
         this.textures.set(key, tex);
         return true;
-      } catch { await new Promise(r => setTimeout(r, 300 * (i + 1))); }
+      } catch { await new Promise(r => setTimeout(r, 500 * 3 ** i)); } finally { if (src.startsWith('blob:')) URL.revokeObjectURL(src); }
     }
     return false;
   }

@@ -38,12 +38,13 @@ function openTab(i) {
 }
 tabs.forEach((b, i) => { b.onclick = () => { openTab(i); if (phone.matches) scrollTo({ top: 0 }); }; });
 openTab(0);
-function edit() {
+function edit(refresh = true) {
   if (document.body.classList.contains('editing')) return;
   document.body.classList.add('editing');
   if (phone.matches) scrollTo({ top: 0 });
+  if (refresh && set) rebuild(); // the first screen uses a lighter map
 }
-$('try').onclick = edit;
+$('try').onclick = () => edit();
 
 // Load a module again if the network drops it. A new address avoids a remembered failure.
 async function load(path) {
@@ -71,6 +72,7 @@ function loading(text) { $('loading').hidden = !text; if (text) $('loadtext').te
 function openTimeline(text, sample) {
   const all = parse(text), list = years(all);
   file = { all, sample };
+  if (!sample) edit(false);
   $('year').replaceChildren(...list.map(y => new Option(y)));
   $('samplenote').hidden = !sample;
   analyse(list[0]);
@@ -142,7 +144,7 @@ async function rebuild() {
   // Trips that are switched off count nowhere, not even as local travel.
   const scene = new Scene(trips, set.centre, localMoves(set.tl, set.trips), stats, { ...opt, photo });
   const [failed] = await Promise.all([
-    map.load(scene, p => { if (mine === turn && p < 1) loading(`Loading the map ${Math.round(p * 100)}%`); }),
+    map.load(scene, p => { if (mine === turn && p < 1) loading(`Loading the map ${Math.round(p * 100)}%`); }, document.body.classList.contains('editing') ? 700 : 1500),
     ...c.countries.filter(k => borderIndex.includes(k) && !borders.has(k)).map(async k => {
       const lines = await fetch(`data/borders/${k}.json`).then(r => r.json()).catch(() => []);
       borders.set(k, lines.map(l => l.map(merc)));
@@ -194,6 +196,7 @@ function syncControls() {
   $('nophoto').hidden = !photo;
 }
 $('controls').addEventListener('input', e => {
+  document.body.classList.add('editing');
   const k = e.target.dataset.opt;
   if (!k) return;
   opt[k] = e.target.type === 'checkbox' ? e.target.checked : ['range', 'number'].includes(e.target.type) ? +e.target.value : e.target.value;
@@ -225,7 +228,6 @@ async function take(f) {
   try {
     const text = await f.text();
     openTimeline(text, false);
-    edit();
     if (set.trips.length) {
       const found = `Found ${set.trips.length} trips in ${set.year}.`;
       say(phone.matches ? '' : `${found} Rename them, switch them off or change anything below.`);
@@ -249,6 +251,7 @@ function showSize() { if (painter) $('size').textContent = `About ${Math.round(b
 $('quality').onchange = $('fps').onchange = showSize;
 let abort = null, url = null;
 $('make').onclick = async () => {
+  if (!document.body.classList.contains('editing')) { document.body.classList.add('editing'); await rebuild(); }
   const box = $('export');
   $('working').hidden = false;
   $('ready').hidden = true;

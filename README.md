@@ -118,7 +118,7 @@ node --test tests/web/data.test.mjs      # website
 python -m http.server -d web 8000        # run the site at localhost:8000
 ```
 
-The website is plain JavaScript in `web/`, with no build step. `tools/` holds the scripts that made its map tiles and town list.
+The website is plain JavaScript in `web/` and runs from there as it is. For hosting, `node tools/pack_site.mjs` writes `dist/`, the same site with its map tiles grouped into fewer files. `tools/` holds the scripts that made its map tiles and town list.
 
 Use `examples/make_sample.py` for test data. Please never commit a real Timeline file.
 
