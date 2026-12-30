@@ -10,10 +10,10 @@ const VEHICLES = { auto: 'Auto', MOTORCYCLING: 'Motorbike', IN_PASSENGER_VEHICLE
 const defaults = () => ({
   hookOn: true, hook: '', punch: 'So I mapped every KM', counterOn: true, counterTitle: '', tripOn: true, datesOn: true, labelsOn: true,
   homeOn: true, homeName: '', cardOn: true, cardTitle: '', unit: 'km', handle: '', palette: 'Neon', color: '#ffd21f', accent: '#ffd21f',
-  look: 'Satellite', vehicleOn: true, bordersOn: true, lineWidth: 1, glow: 1, vehicleSize: 1, brightness: file?.sample ? 1.4 : 1, tilt: 33, zoom: 1, motion: 'Cinematic', format: '9:16', seconds: 30,
+  look: 'Satellite', vehicleOn: true, bordersOn: true, lineWidth: 1, glow: 1, vehicleSize: 1, brightness: 1, tilt: 33, zoom: 1, motion: 'Cinematic', format: '9:16', seconds: 30,
 });
-let file = null;  // { all, sample }
 let opt = defaults(), photo = null, map, places, borderIndex = [], painter = null;
+let file = null;  // { all, sample }
 let set = null;   // { tl, home, centre, trips }
 const borders = new Map(), view = $('view'), ctx = view.getContext('2d', { alpha: false });
 const player = { t: 0, on: !matchMedia('(prefers-reduced-motion: reduce)').matches, last: 0, dirty: true, busy: false };
@@ -71,9 +71,7 @@ function loading(text) { $('loading').hidden = !text; if (text) $('loadtext').te
 // ---------- data ----------
 function openTimeline(text, sample) {
   const all = parse(text), list = years(all);
-  const plain = defaults().brightness;
   file = { all, sample };
-  if (opt.brightness === plain) opt.brightness = defaults().brightness; // the made-up traveller's map is brighter
   if (!sample) edit(false);
   $('year').replaceChildren(...list.map(y => new Option(y)));
   $('samplenote').hidden = !sample;
