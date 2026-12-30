@@ -1,12 +1,15 @@
-<h1><img src="web/icon.svg" width="44" align="top" alt=""> Tymline</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png">
+    <img src="docs/logo-light.png" width="420" alt="Tymline: Timeline Animator">
+  </picture>
+</h1>
 
-**Timeline Animator**
-
-**"I thought I barely travelled this year… so I mapped every KM."**
+<p align="center"><strong>"I thought I barely travelled this year… so I mapped every KM."</strong></p>
 
 Turn your Google Maps Timeline into the vertical travel-map video that is all over Instagram, TikTok and YouTube Shorts. It is free, has no watermark, and works anywhere in the world.
 
-**👉 [Make yours in the browser](https://tymline.app)**
+<p align="center"><strong>👉 <a href="https://tymline.app">Make yours in the browser</a></strong></p>
 
 <p align="center"><img src="docs/demo.gif" width="300" alt="Demo: glowing routes drawn over a satellite map of India with a running kilometre counter"></p>
 
