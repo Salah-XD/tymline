@@ -4,6 +4,8 @@
 
 Turn your Google Maps Timeline into the vertical travel-map video that is all over Instagram, TikTok and YouTube Shorts. It is free, has no watermark, and works anywhere in the world.
 
+**👉 [Make yours in the browser](https://timeline-animator.vercel.app)**
+
 <p align="center"><img src="docs/demo.gif" width="300" alt="Demo: glowing routes drawn over a satellite map of India with a running kilometre counter"></p>
 
 <p align="center"><sub>The demo traveller is made up.</sub></p>
@@ -18,6 +20,8 @@ Turn your Google Maps Timeline into the vertical travel-map video that is all ov
 - 🔒 Your Timeline file is never uploaded: the video is made on your own device
 
 ## Use the website
+
+**https://timeline-animator.vercel.app**
 
 1. [Export your Timeline file](#get-your-timeline-file) from your phone.
 2. Drop it on the page. The preview shows your own trips at once.
@@ -40,7 +44,7 @@ Menu names vary a little between phones. The older Google Takeout format is not 
 The Python version makes the same video with sharper imagery outside South Asia. You need Python 3.10 or newer.
 
 ```bash
-git clone <this repository>
+git clone https://github.com/Salah-XD/timeline-animator
 cd timeline-animator
 pip install .
 
