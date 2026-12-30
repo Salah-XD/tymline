@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "timeline-reel"
+name = "timeline-animator"
 description = "Turn your Google Maps Timeline into a viral travel-map video, privately, on your own computer"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -22,16 +22,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "fonttools", "brotli"]
 
 [project.scripts]
-timeline-reel = "timeline_reel.cli:main"
+timeline-animator = "timeline_animator.cli:main"
 
 [tool.setuptools]
-packages = ["timeline_reel"]
+packages = ["timeline_animator"]
 
 [tool.setuptools.package-data]
-timeline_reel = ["fonts/*"]
+timeline_animator = ["fonts/*"]
 
 [tool.setuptools.dynamic]
-version = { attr = "timeline_reel.__version__" }
+version = { attr = "timeline_animator.__version__" }

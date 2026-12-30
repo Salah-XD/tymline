@@ -1,8 +1,8 @@
-# timeline-reel
+# timeline-animator
 
 **"I thought I barely travelled this year… so I mapped every KM."**
 
-Turn your Google Maps Timeline into the vertical travel-map video that is all over Instagram, TikTok and YouTube Shorts. It is free, has no watermark, and runs on your own computer.
+Turn your Google Maps Timeline into the vertical travel-map video that is all over Instagram, TikTok and YouTube Shorts. It is free, has no watermark, and works anywhere in the world.
 
 <p align="center"><img src="docs/demo.gif" width="300" alt="Demo: glowing routes drawn over a satellite map of India with a running kilometre counter"></p>
 
@@ -14,29 +14,18 @@ Turn your Google Maps Timeline into the vertical travel-map video that is all ov
 - 📊 Final card with total km, trips, places and states or countries
 - 🤖 Finds your trips and names them by itself
 - 📱 1080×1920, ready for Reels, Shorts and TikTok
-- 🔒 Your Timeline file is never uploaded
+- 🎛️ Change or switch off almost everything: opening text, trips, colours, map look, labels, stats, shape and length
+- 🔒 Your Timeline file is never uploaded: the video is made on your own device
 
-## Quick start
+## Use the website
 
-You need Python 3.10 or newer.
+1. [Export your Timeline file](#get-your-timeline-file) from your phone.
+2. Drop it on the page. The preview shows your own trips at once.
+3. Change what you like, then press **Make my video**.
 
-```bash
-git clone <this repository>
-cd timeline-reel
-pip install .
+There is no server behind it. The page is a set of static files, and your browser does all the work, including the video encoding. Use a recent Chrome, Edge or Safari.
 
-timeline-reel Timeline.json --list     # check the trips it found
-timeline-reel Timeline.json            # make travel-map.mp4
-```
-
-The first run downloads map data for your area. Later runs reuse it.
-
-No Timeline file yet? Try it with the made-up traveller:
-
-```bash
-python examples/make_sample.py sample.json
-timeline-reel sample.json
-```
+If it is useful to you, please ⭐ star this repository so that other people can find it.
 
 ## Get your Timeline file
 
@@ -46,7 +35,29 @@ timeline-reel sample.json
 
 Menu names vary a little between phones. The older Google Takeout format is not supported.
 
-## Options
+## Use it from the command line
+
+The Python version makes the same video with sharper imagery outside South Asia. You need Python 3.10 or newer.
+
+```bash
+git clone <this repository>
+cd timeline-animator
+pip install .
+
+timeline-animator Timeline.json --list     # check the trips it found
+timeline-animator Timeline.json            # make travel-map.mp4
+```
+
+The first run downloads map data for your area. Later runs reuse it.
+
+No Timeline file yet? Try it with the made-up traveller:
+
+```bash
+python examples/make_sample.py sample.json
+timeline-animator sample.json
+```
+
+## Command line options
 
 | Option | What it does |
 |---|---|
@@ -57,6 +68,7 @@ Menu names vary a little between phones. The older Google Takeout format is not 
 | `--hide-home` | Do not label your home town |
 | `--seconds 28` | Aim for a video length |
 | `--hook 'line one\|line two\|big line'` | Change the opening text |
+| `--no-hook` | No opening text |
 | `--year 2025` | Pick a year (default: the latest) |
 | `--style terrain` | Drawn terrain in place of satellite imagery |
 | `--home LAT,LNG` | Set home if it is detected wrongly |
@@ -69,10 +81,10 @@ The video has no sound on purpose: add a trending song inside Instagram, where i
 
 **Your Timeline file shows where you live and work. Never share it, and never attach it to a GitHub issue.**
 
-- The file is read on your computer only. The tool sends no location points anywhere.
-- It does download map squares for the region you travelled in, so those map servers can see roughly which region that is.
+- The file is read on your device only. Neither version sends your location points anywhere.
+- Both download map squares for the area you travelled in. The server that hosts them can see roughly which area that is. The website loads them only from its own address and has no analytics.
 - Your exact home is never drawn. Routes start at your town's centre, and points within 4 km of it are removed.
-- A trip that was still going on when you exported is left out, so you do not post where you are right now.
+- A trip that was still going on when you exported is off by default, so you do not post where you are right now.
 - `--hide-home` removes the label, but the routes still meet near your town.
 
 ## How accurate is it?
@@ -85,17 +97,22 @@ The video has no sound on purpose: add a trending song inside Instagram, where i
 
 - iPhone support follows the known export layout but has only been tested with generated files. Reports are welcome, without your data.
 - Trips that cross the 180° line in the Pacific are not drawn properly.
-- Very large areas use drawn terrain, because satellite imagery would take too long to download.
+- The website's map is about 300 m per pixel in South Asia and 600 m elsewhere, so small trips outside South Asia look softer.
+- On the command line, very large areas use drawn terrain, because satellite imagery would take too long to download.
 - Only state lines inside the countries you visited are drawn, not international borders.
 
 ## Contributing
 
-Ideas that would help: a browser version for people who do not use Python, photos at each stop, more map styles, and more export formats.
+Ideas that would help: photos or clips at each stop, a video clip as the opening, more map styles, and more export formats.
 
 ```bash
 pip install -e '.[dev]'
-pytest
+pytest                                   # Python
+node --test tests/web/data.test.mjs      # website
+python -m http.server -d web 8000        # run the site at localhost:8000
 ```
+
+The website is plain JavaScript in `web/`, with no build step. `tools/` holds the scripts that made its map tiles and town list.
 
 Use `examples/make_sample.py` for test data. Please never commit a real Timeline file.
 
@@ -105,6 +122,7 @@ Use `examples/make_sample.py` for test data. Please never commit a real Timeline
 - Terrain: [Mapzen / AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)
 - Coastlines and state lines: [Natural Earth](https://www.naturalearthdata.com)
 - Town names: [GeoNames](https://www.geonames.org) (CC BY 4.0), through `geonamescache`
+- Video encoding: [Mediabunny](https://mediabunny.dev) (MPL 2.0)
 - Font: [Inter](https://rsms.me/inter/) (SIL Open Font License)
 
 Please keep the small imagery credit on the last screen when you share a video.

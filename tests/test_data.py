@@ -8,7 +8,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / "examples"))
 import make_sample  # noqa: E402
 
-from timeline_reel import data  # noqa: E402
+from timeline_animator import data  # noqa: E402
 
 
 @pytest.fixture(scope="module")

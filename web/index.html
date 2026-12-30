@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Timeline Animator: turn your Google Maps Timeline into a travel video</title>
+<meta name="description" content="Free and open source. Make the travel-map video from your own Google Maps Timeline. It is made in your browser, so your location file never leaves your device.">
+<meta name="theme-color" content="#050d18">
+<meta property="og:title" content="Every KM you travelled, as a video">
+<meta property="og:description" content="Free travel-map video from your Google Maps Timeline. No upload, no watermark.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/InterDisplay-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28">Timeline Animator</a>
+  <a class="btn star" data-repo href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.2l-4.5 2.4.9-5L.8 6.1l5-.7z"/></svg>Star on GitHub</a>
+</header>
+
+<main>
+  <section class="intro">
+    <h1>Every KM you travelled, as a video.</h1>
+    <p class="lead">Drop in your Google Maps Timeline and get the travel-map reel. It is made here in your browser, so <strong>your location file never leaves your device</strong>.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".json,application/json">
+      <span class="btn primary">Choose your Timeline file</span>
+      <span class="hint">or drop it here. Free, no sign-up, no watermark.</span>
+    </label>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    <details class="how">
+      <summary>How do I get my Timeline file?</summary>
+      <ul>
+        <li><strong>Android:</strong> Settings → Location → Location services → Timeline → Export Timeline data</li>
+        <li><strong>iPhone:</strong> Google Maps → your profile picture → Settings → Personal content → Export Timeline data</li>
+      </ul>
+      <p>Menu names vary a little between phones. The file shows where you live and work, so do not send it to anyone.</p>
+    </details>
+  </section>
+
+  <section class="stage" aria-label="Preview">
+    <div class="phone" id="phone">
+      <canvas id="view" width="540" height="960"></canvas>
+      <div class="loading" id="loading"><span id="loadtext">Loading the map</span></div>
+    </div>
+    <div class="play">
+      <button class="round" id="toggle" aria-label="Pause"></button>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position in the video">
+      <output id="clock">0:00</output>
+    </div>
+    <p class="note" id="samplenote">This is a made-up traveller. Add your file to see your own year.</p>
+    <button class="btn primary big" id="make">Make my video</button>
+  </section>
+
+  <form class="controls" id="controls" autocomplete="off">
+    <details open>
+      <summary>Trips <span class="count" id="tripcount"></span></summary>
+      <div class="row two">
+        <label>Year <select id="year"></select></label>
+        <label>A trip starts <span class="unit"><input type="number" id="radius" min="5" max="500" value="35"> km from home</span></label>
+      </div>
+      <ol class="trips" id="trips"></ol>
+    </details>
+
+    <details open>
+      <summary>Opening</summary>
+      <label class="switch"><input type="checkbox" data-opt="hookOn" checked><span>Show opening text</span></label>
+      <div data-needs="hookOn">
+        <label>First lines <textarea data-opt="hook" rows="2" maxlength="160"></textarea></label>
+        <label>Highlighted line <input type="text" data-opt="punch" maxlength="60"></label>
+      </div>
+      <label>Opening photo <span class="sub">Optional. Stays on your device.</span><input type="file" id="photo" accept="image/*"></label>
+      <button type="button" class="link" id="nophoto" hidden>Remove photo</button>
+    </details>
+
+    <details>
+      <summary>Text and stats</summary>
+      <label class="switch"><input type="checkbox" data-opt="counterOn" checked><span>Distance counter</span></label>
+      <label data-needs="counterOn">Counter title <input type="text" data-opt="counterTitle" maxlength="40"></label>
+      <label class="switch"><input type="checkbox" data-opt="tripOn" checked><span>Trip name and progress bar</span></label>
+      <label class="switch"><input type="checkbox" data-opt="datesOn" checked><span>Trip dates</span></label>
+      <label class="switch"><input type="checkbox" data-opt="labelsOn" checked><span>Place names on the map</span></label>
+      <label class="switch"><input type="checkbox" data-opt="homeOn" checked><span>Show my home town's name</span></label>
+      <label data-needs="homeOn">Home label <input type="text" data-opt="homeName" maxlength="40"></label>
+      <label class="switch"><input type="checkbox" data-opt="cardOn" checked><span>Final stats card</span></label>
+      <label data-needs="cardOn">Card title <input type="text" data-opt="cardTitle" maxlength="40"></label>
+      <div class="row two">
+        <label>Distance in <select data-opt="unit"><option value="km">Kilometres</option><option value="mi">Miles</option></select></label>
+        <label>Your handle <input type="text" data-opt="handle" maxlength="40" placeholder="@yourname"></label>
+      </div>
+    </details>
+
+    <details>
+      <summary>Style</summary>
+      <div class="row two">
+        <label>Route colours <select data-opt="palette"><option>Neon</option><option>Sunset</option><option>Ocean</option><option>Forest</option><option>One colour</option></select></label>
+        <label>Map <select data-opt="look" id="look"></select></label>
+        <label data-show="palette=One colour">Route colour <input type="color" data-opt="color"></label>
+        <label>Highlight colour <input type="color" data-opt="accent"></label>
+      </div>
+      <label class="switch"><input type="checkbox" data-opt="vehicleOn" checked><span>Moving vehicle</span></label>
+      <label class="switch"><input type="checkbox" data-opt="bordersOn" checked><span>State lines</span></label>
+      <label>Line width <input type="range" data-opt="lineWidth" min=".5" max="2" step=".1"></label>
+      <label>Glow <input type="range" data-opt="glow" min="0" max="2" step=".1"></label>
+      <label data-needs="vehicleOn">Vehicle size <input type="range" data-opt="vehicleSize" min=".6" max="2" step=".1"></label>
+      <label>Map brightness <input type="range" data-opt="brightness" min=".5" max="1.8" step=".1"></label>
+      <label>Camera tilt <input type="range" data-opt="tilt" min="0" max="45" step="1"></label>
+      <label>Closest zoom <input type="range" data-opt="zoom" min=".5" max="1.6" step=".1"></label>
+    </details>
+
+    <details>
+      <summary>Video</summary>
+      <div class="row two">
+        <label>Shape <select data-opt="format"><option value="9:16">9:16 Reels, Shorts, TikTok</option><option value="4:5">4:5 Instagram post</option><option value="1:1">1:1 Square</option></select></label>
+        <label>Quality <select id="quality"><option value="1080">1080p</option><option value="720">720p, faster</option></select></label>
+        <label>Frames per second <select id="fps"><option>30</option><option>60</option></select></label>
+        <label>Length <output id="lenout"></output><input type="range" data-opt="seconds" min="12" max="90" step="1"></label>
+      </div>
+      <p class="sub">There is no sound. Add a trending song inside Instagram when you post.</p>
+    </details>
+    <button type="button" class="link" id="reset">Reset all settings</button>
+  </form>
+</main>
+
+<footer>
+  <p>Free and open source under the MIT License. <a data-repo href="#">Read the code or star it on GitHub</a>.</p>
+  <p>Distances add up your GPS points, so they are estimates. Vehicles are Google's guesses. Not affiliated with Google.</p>
+  <p>Imagery © <a href="https://esa-worldcover.org">ESA WorldCover</a> 2021, contains modified Copernicus Sentinel data. Terrain: Mapzen. Coast and state lines: Natural Earth. Towns: GeoNames.</p>
+</footer>
+
+<dialog id="export" aria-labelledby="xtitle">
+  <h2 id="xtitle">Making your video</h2>
+  <div id="working">
+    <progress id="bar" max="1" value="0"></progress>
+    <p id="eta">Keep this tab open.</p>
+    <button class="btn" id="cancel">Cancel</button>
+  </div>
+  <div id="ready" hidden>
+    <video id="result" controls playsinline loop muted></video>
+    <p id="codecnote" class="sub" hidden></p>
+    <div class="actions"><button class="btn primary" id="share" hidden>Share</button><a class="btn primary" id="save">Save video</a></div>
+    <div class="ask">
+      <p><strong>Like it? Star the project.</strong> It is free and has no ads. A star helps other people find it.</p>
+      <a class="btn star" data-repo href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.2l-4.5 2.4.9-5L.8 6.1l5-.7z"/></svg>Star on GitHub</a>
+    </div>
+    <button class="link" id="close">Back to editing</button>
+  </div>
+</dialog>
+<noscript><p style="padding:2rem">This page needs JavaScript, because your video is made in the browser.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
