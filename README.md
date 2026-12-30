@@ -47,8 +47,8 @@ Menu names vary a little between phones. The older Google Takeout format is not 
 The Python version makes a similar video, with simpler camera moves and fewer settings, but with sharper imagery outside South Asia. You need Python 3.10 or newer.
 
 ```bash
-git clone https://github.com/Salah-XD/timeline-animator
-cd timeline-animator
+git clone https://github.com/Salah-XD/tymline
+cd tymline
 pip install .
 
 timeline-animator Timeline.json --list     # check the trips it found

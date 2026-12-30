@@ -4,7 +4,7 @@ import { Land, needsLand, keepOnLand } from './land.js';
 import { TileMap, LOOKS } from './map.js';
 import { Painter, FONT_LIST } from './draw.js';
 
-const REPO = 'https://github.com/Salah-XD/timeline-animator';
+const REPO = 'https://github.com/Salah-XD/tymline';
 const $ = id => document.getElementById(id);
 const VEHICLES = { auto: 'Auto', MOTORCYCLING: 'Motorbike', IN_PASSENGER_VEHICLE: 'Car', IN_BUS: 'Bus', IN_TRAIN: 'Train', FLYING: 'Plane', IN_FERRY: 'Boat', WALKING: 'Dot' };
 const defaults = () => ({
