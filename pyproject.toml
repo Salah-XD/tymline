@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "timeline-reel"
+description = "Turn your Google Maps Timeline into a viral travel-map video, privately, on your own computer"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dynamic = ["version"]
+dependencies = [
+  "geonamescache>=3.0",
+  "imageio-ffmpeg",
+  "numpy",
+  "opencv-python-headless",
+  "pillow",
+  "rasterio",
+  "requests",
+  "scipy",
+  "shapely>=2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+timeline-reel = "timeline_reel.cli:main"
+
+[tool.setuptools]
+packages = ["timeline_reel"]
+
+[tool.setuptools.package-data]
+timeline_reel = ["fonts/*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "timeline_reel.__version__" }
