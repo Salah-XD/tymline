@@ -1,4 +1,6 @@
-# timeline-animator
+<h1><img src="web/icon.svg" width="44" align="top" alt=""> Tymline</h1>
+
+**Timeline Animator**
 
 **"I thought I barely travelled this year… so I mapped every KM."**
 

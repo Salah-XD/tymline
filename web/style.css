@@ -13,7 +13,8 @@ h1, h2 { font-family: "Inter Display", Inter, sans-serif; line-height: 1.05; let
 h1 { font-size: clamp(2.3rem, 5.2vw, 4rem); }
 
 .top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem clamp(1rem, 4vw, 3rem); }
-.brand { display: flex; align-items: center; gap: .6rem; color: var(--text); text-decoration: none; font-weight: 700; }
+.brand { display: flex; align-items: center; gap: .6rem; color: var(--text); text-decoration: none; font-weight: 700; font-size: 1.15rem; line-height: 1.15; }
+.brand small { display: block; color: var(--soft); font-size: .8rem; font-weight: 500; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .55rem 1.1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--text); font: 600 1rem/1.2 Inter, sans-serif; text-decoration: none; cursor: pointer; }
 .btn:hover { border-color: var(--soft); }
