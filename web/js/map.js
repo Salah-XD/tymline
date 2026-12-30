@@ -54,6 +54,10 @@ export class TileMap {
     gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     this.u = Object.fromEntries(['c', 'size', 'bright', 'look', 'shadeOn', 'topPx', 'footPx', 'tint'].map(n => [n, gl.getUniformLocation(prog, n)]));
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    this.sea = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.sea);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([...SEA.map(v => Math.round(v * 255)), 255]));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     this.gl = gl;
   }
 
@@ -63,19 +67,20 @@ export class TileMap {
     const x0 = Math.min(...c.map(p => p[0])), x1 = Math.max(...c.map(p => p[0]));
     const y0 = Math.min(...c.map(p => p[1])), y1 = Math.max(...c.map(p => p[1]));
     const s = fmt.w / cam[2], out = [];
-    const visit = (z, x, y) => {
+    const visit = (z, x, y, turn) => {
       const key = `${z}/${x}/${y}`;
       if (!this.have.has(key)) return;
-      const size = WORLD / 2 ** z, w = x * size - WORLD / 2, n = WORLD / 2 - y * size;
+      const size = WORLD / 2 ** z, w = x * size - WORLD / 2 + turn * WORLD, n = WORLD / 2 - y * size;
       if (w > x1 || w + size < x0 || n < y0 || n - size > y1) return;
-      out.push([z, x, y, key]);
+      out.push([z, x, y, key, turn]);
       // Distance shrinks tiles towards the horizon.
       const near = Math.max(0, (Math.max(n - size, y0) - cam[1]) * s * Math.sin(tilt));
       if (z < this.maxZ && size * s * 2300 / (2300 + near) > sharp) {
-        for (let i = 0; i < 4; i++) visit(z + 1, 2 * x + (i & 1), 2 * y + (i >> 1));
+        for (let i = 0; i < 4; i++) visit(z + 1, 2 * x + (i & 1), 2 * y + (i >> 1), turn);
       }
     };
-    for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) visit(2, x, y);
+    // The world repeats sideways, so wide views have no edge.
+    for (const turn of [-1, 0, 1]) for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) visit(2, x, y, turn);
     return out.sort((a, b) => a[0] - b[0]);
   }
 
@@ -141,12 +146,16 @@ export class TileMap {
     gl.uniform1f(u.topPx, opt.counterOn ? .27 : .12);
     gl.uniform1f(u.footPx, opt.tripOn || opt.cardOn ? (1180 + fmt.foot) / fmt.h : .86);
     const H = homography(cam, fmt, tilt), c = new Float32Array(12);
-    for (const [z, x, y, key] of this.visible(cam, fmt, tilt, this.sharp)) {
+    // Open sea has no tiles: fill the whole frame first, with the same shading.
+    gl.uniform3fv(u.c, [-1, 1, 1, 1, 1, 1, -1, -1, 1, 1, -1, 1]);
+    gl.bindTexture(gl.TEXTURE_2D, this.sea);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    for (const [z, x, y, key, turn] of this.visible(cam, fmt, tilt, this.sharp)) {
       const tex = this.textures.get(key);
       if (!tex) continue;
       const size = WORLD / 2 ** z;
       for (let i = 0; i < 4; i++) {
-        const X = (x + (i & 1)) * size - WORLD / 2, Y = WORLD / 2 - (y + (i >> 1)) * size;
+        const X = (x + (i & 1)) * size - WORLD / 2 + turn * WORLD, Y = WORLD / 2 - (y + (i >> 1)) * size;
         const [p, q, r] = H.map(m => m[0] * X + m[1] * Y + m[2]);
         c[i * 3] = (2 * p / fmt.w - r) / 2300;
         c[i * 3 + 1] = (r - 2 * q / fmt.h) / 2300;

@@ -61,6 +61,8 @@ python examples/make_sample.py sample.json
 timeline-animator sample.json
 ```
 
+Three more made-up travellers are in [`examples/world`](examples/world): Europe from London, the Americas from New York, and Asia, the Pacific and Africa from Singapore. They work on the website too.
+
 ## Command line options
 
 | Option | What it does |

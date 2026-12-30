@@ -176,6 +176,11 @@ export class Painter {
     if (!side) {
       if (x < 0 || x > fmt.w || y < (opt.counterOn ? 405 + fmt.top : 40) || y > (opt.tripOn ? 1335 + fmt.foot : fmt.h - 60)) return;
       side = x > 700 ? 'l' : 'r';
+      // Close neighbours take another side.
+      g.font = F.pill;
+      const w = g.measureText(name).width + 32, clear = s => { const b = this.labelBox(s, x, y, w); return !this.boxes.some(o => !(b[2] < o[0] || b[0] > o[2] || b[3] < o[1] || b[1] > o[3])); };
+      side = [side, side === 'l' ? 'r' : 'l', 'u', 'd'].find(clear) ?? side;
+      this.boxes.push(this.labelBox(side, x, y, w));
     }
     const disc = (r, f) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = f; g.fill(); };
     disc(13, css(c, .35 * a)); disc(8, css(c, a)); disc(5, css(WHITE, a));
@@ -201,6 +206,7 @@ export class Painter {
       for (const [name, q, c, side] of this.finalLabels) this.label(g, M, name, q, c, ease((t - s.end) / .5), side);
       return;
     }
+    this.boxes = [];
     if (opt.homeOn && opt.homeName) this.label(g, M, opt.homeName, s.home, WHITE, ease((t - s.intro + .9) / .4));
     if (cur >= 0) for (const p of s.trips[cur].stops) if (f >= p.at - .01) this.label(g, M, p.name, p.q, s.trips[cur].color, 1);
   }

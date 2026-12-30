@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 IST = timezone(timedelta(hours=5, minutes=30))
 HOME = (18.5204, 73.8567)
 CAR, BUS, TRAIN, BIKE, FLY = "IN_PASSENGER_VEHICLE", "IN_BUS", "IN_TRAIN", "MOTORCYCLING", "FLYING"
-SPEED = {CAR: 60, BUS: 45, TRAIN: 65, BIKE: 45, FLY: 600}
+SPEED = {CAR: 60, BUS: 45, TRAIN: 65, BIKE: 45, FLY: 600, "IN_FERRY": 35}
 MUMBAI = [(18.75, 73.40), (18.99, 73.12), (19.0760, 72.8777)]
 GOA = [(17.68, 74.00), (16.85, 74.58), (16.70, 74.24), (15.86, 74.50), (15.4909, 73.8278)]
 # (start, [(mode, waypoints, hours to stay at the end)])
@@ -34,7 +34,7 @@ def km(a, b):
     return 111.2 * hypot(a[0] - b[0], (a[1] - b[1]) * cos(radians((a[0] + b[0]) / 2)))
 
 
-def build(ios=False):
+def build(ios=False, home=HOME, trips=TRIPS, tz=IST, daily=BIKE):
     rng, out = random.Random(7), []
 
     def pt(p):
@@ -79,28 +79,28 @@ def build(ios=False):
             "topCandidate": {"type": mode.lower().replace("_", " ") if ios else mode}})
         return t
 
-    clock = datetime(2026, 1, 1, 8, tzinfo=IST)
-    for start, legs in TRIPS:
-        begin = datetime.fromisoformat(start).replace(tzinfo=IST)
+    clock = datetime(2026, 1, 1, 8, tzinfo=tz)
+    for start, legs in trips:
+        begin = datetime.fromisoformat(start).replace(tzinfo=tz)
         while clock + timedelta(days=2) < begin:  # everyday rides around town
-            near = (HOME[0] + rng.uniform(-.08, .08), HOME[1] + rng.uniform(-.08, .08))
-            visit(clock, clock + timedelta(hours=9), HOME, "INFERRED_HOME")
-            t = move(clock + timedelta(hours=9), [HOME, near], BIKE)
-            move(t + timedelta(hours=2), [near, HOME], BIKE)
+            near = (home[0] + rng.uniform(-.08, .08), home[1] + rng.uniform(-.08, .08))
+            visit(clock, clock + timedelta(hours=9), home, "INFERRED_HOME")
+            t = move(clock + timedelta(hours=9), [home, near], daily)
+            move(t + timedelta(hours=2), [near, home], daily)
             clock += timedelta(days=2)
-        t, here = begin, HOME
+        t, here = begin, home
         for mode, way, stay in legs:
             t = move(t, [here] + way, mode)
             visit(t, t + timedelta(hours=stay), way[-1])
             t, here = t + timedelta(hours=stay), way[-1]
         for mode, way, _ in reversed(legs):
             i = [leg[1] for leg in legs].index(way)
-            before = legs[i - 1][1][-1] if i else HOME
+            before = legs[i - 1][1][-1] if i else home
             t = move(t, way[::-1] + [before], mode)
         clock = t + timedelta(hours=1)
-        visit(t, clock, HOME, "INFERRED_HOME")
-    end = datetime(2026, 12, 28, 9, tzinfo=IST)
-    visit(clock, end, HOME, "INFERRED_HOME")
+        visit(t, clock, home, "INFERRED_HOME")
+    end = datetime(2026, 12, 28, 9, tzinfo=tz)
+    visit(clock, end, home, "INFERRED_HOME")
     return out if ios else {"semanticSegments": out, "rawSignals": []}
 
 

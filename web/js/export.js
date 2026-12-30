@@ -1,14 +1,13 @@
 // Encodes the video on this device. MP4 through WebCodecs, or a recording where that is missing.
 // `lib` is vendor/mediabunny.min.mjs, loaded ahead of time by app.js.
 
-export async function encode(lib, painter, { height, fps, signal, onprogress }) {
+export async function encode(lib, painter, { height, fps, bitrate, signal, onprogress }) {
   const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, getFirstEncodableVideoCodec } = lib;
   const { fmt, duration } = painter.scene, even = v => 2 * Math.round(v / 2);
   const canvas = document.createElement('canvas');
   canvas.width = height;
   canvas.height = even(height * fmt.h / fmt.w);
   const g = canvas.getContext('2d', { alpha: false }), frames = Math.floor(duration * fps);
-  const bitrate = Math.round(canvas.width * canvas.height * fps * .16);
   const stop = () => { if (signal.aborted) throw new DOMException('Cancelled', 'AbortError'); };
   let codec = null;
   if ('VideoEncoder' in window) codec = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], { width: canvas.width, height: canvas.height, bitrate });

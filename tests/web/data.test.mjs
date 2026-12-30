@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -76,4 +76,14 @@ test('a gap across the sea is led along the coast, unless it was a boat or a fli
   assert.deepEqual([car.route[0], car.route.at(-1)], [c, d]);
   assert.equal(boat.route.length, 2);
   assert.equal(inland.route.length, 2);
+});
+
+test('the world samples are read as real trips abroad', () => {
+  const dir = root + 'examples/world/', count = {};
+  for (const f of readdirSync(dir)) {
+    const { tl, home, trips } = analyse(readFileSync(dir + f, 'utf8'));
+    assert.equal(trips.length, 8, f);
+    count[f] = D.countPlaces(tl, trips, home, places).countries.length;
+  }
+  assert.deepEqual(count, { 'americas-from-new-york.json': 6, 'asia-pacific-africa-from-singapore.json': 11, 'europe-from-london.json': 8 });
 });

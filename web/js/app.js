@@ -155,6 +155,7 @@ async function rebuild() {
   $('phone').classList.toggle('wide', opt.format !== '9:16');
   $('phone').style.setProperty('--ar', scene.fmt.w / scene.fmt.h);
   $('lenout').textContent = `${Math.round(scene.duration)} s`;
+  showSize();
   loading(null);
   if (failed) say('Part of the map did not load. Check your connection, then change any setting to try again.', true);
   $('make').disabled = false;
@@ -239,6 +240,13 @@ addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.r
 addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); take(e.dataTransfer.files[0]); });
 
 // ---------- export ----------
+// About 7.5 Mbps for 1080p at 30 fps, 10.5 at 60. Apps compress uploads again, so more is wasted.
+function bitrate() {
+  const w = +$('quality').value, { fmt } = painter.scene;
+  return Math.round(w * w * fmt.h / fmt.w * 3.6 * Math.sqrt($('fps').value / 30));
+}
+function showSize() { if (painter) $('size').textContent = `About ${Math.round(bitrate() * painter.scene.duration / 8e6)} MB.`; }
+$('quality').onchange = $('fps').onchange = showSize;
 let abort = null, url = null;
 $('make').onclick = async () => {
   const box = $('export');
@@ -257,7 +265,7 @@ $('make').onclick = async () => {
     abort.signal.throwIfAborted();
     const [{ encode }, lib] = parts;
     const out = await encode(lib, painter, {
-      height: +$('quality').value, fps: +$('fps').value, signal: abort.signal,
+      height: +$('quality').value, fps: +$('fps').value, bitrate: bitrate(), signal: abort.signal,
       onprogress: p => {
         $('bar').value = p;
         const left = (performance.now() - t0) / 1000 * (1 - p) / p;
