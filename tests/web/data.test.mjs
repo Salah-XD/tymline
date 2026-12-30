@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as D from '../../web/js/data.js';
+import { Land, needsLand, keepOnLand } from '../../web/js/land.js';
 import { Scene, homography, ground, project } from '../../web/js/scene.js';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -61,4 +62,18 @@ test('scene: opening can be switched off, totals add up, camera maths is consist
 test('refuses files that are not a Timeline export', () => {
   assert.throws(() => D.parse('{"locations":[]}'), /not a Timeline export/);
   assert.throws(() => D.parse('hello'), /JSON/);
+});
+
+test('a gap across the sea is led along the coast, unless it was a boat or a flight', () => {
+  const land = new Land(readFileSync(root + 'web/data/land.txt', 'utf8')), a = [9.92, 78.12], b = [8.76, 78.13], c = [10.77, 79.84], d = [9.29, 79.31];
+  const sea = r => r.slice(1).reduce((s, p, i) => s + land.seaKm(r[i], p), 0);
+  const trip = (mode, ...route) => ({ route, points: [], modes: [[0, mode]] });
+  assert.ok(sea([c, d]) > 60);
+  const car = trip('IN_PASSENGER_VEHICLE', c, d), boat = trip('IN_FERRY', c, d), inland = trip('IN_BUS', a, b);
+  assert.ok(needsLand([car]) && !needsLand([boat]));
+  keepOnLand([car, boat, inland], land);
+  assert.ok(sea(car.route) < .3 * sea([c, d]));
+  assert.deepEqual([car.route[0], car.route.at(-1)], [c, d]);
+  assert.equal(boat.route.length, 2);
+  assert.equal(inland.route.length, 2);
 });

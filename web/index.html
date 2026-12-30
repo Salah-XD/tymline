@@ -19,7 +19,7 @@
 <body>
 <header class="top">
   <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28">Timeline Animator</a>
-  <a class="btn star" data-repo href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.2l-4.5 2.4.9-5L.8 6.1l5-.7z"/></svg>Star on GitHub</a>
+  <a class="btn star" data-repo href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8l2.2 4.6 5 .7-3.6 3.5.9 5L8 12.2l-4.5 2.4.9-5L.8 6.1l5-.7z"/></svg><span>Star<span class="long"> on GitHub</span></span></a>
 </header>
 
 <main>
@@ -29,7 +29,7 @@
     <label class="drop" id="drop">
       <input type="file" id="file" accept=".json,application/json">
       <span class="btn primary">Choose your Timeline file</span>
-      <span class="hint">or drop it here. Free, no sign-up, no watermark.</span>
+      <span class="hint"><span class="dropword">or drop it here. </span>Free, no sign-up, no watermark.</span>
     </label>
     <p class="msg" id="msg" role="status" aria-live="polite"></p>
     <details class="how">
@@ -53,7 +53,12 @@
       <output id="clock">0:00</output>
     </div>
     <p class="note" id="samplenote">This is a made-up traveller. Add your file to see your own year.</p>
+    <label class="btn swap" for="file">Use another file</label>
     <button class="btn primary big" id="make">Make my video</button>
+    <button class="btn big" id="try" type="button">Try the editor with this traveller</button>
+    <div class="tabs" role="group" aria-label="Settings">
+      <button type="button" data-tab>Trips</button><button type="button" data-tab>Opening</button><button type="button" data-tab>Text</button><button type="button" data-tab>Style</button><button type="button" data-tab>Video</button>
+    </div>
   </section>
 
   <form class="controls" id="controls" autocomplete="off">

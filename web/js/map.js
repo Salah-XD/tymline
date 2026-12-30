@@ -21,6 +21,7 @@ export class TileMap {
     this.base = base;
     this.have = new Set();
     this.maxZ = 0;
+    this.budget = matchMedia('(pointer: coarse)').matches ? 100 : 170; // phones have less graphics memory
     for (const [z, list] of Object.entries(index)) {
       this.maxZ = Math.max(this.maxZ, +z);
       for (const k of list) this.have.add(z + '/' + k);
@@ -85,7 +86,7 @@ export class TileMap {
       return keys;
     };
     let keys;
-    for (this.sharp = 700; ; this.sharp *= 1.3) { keys = need(this.sharp); if (keys.size <= 170 || this.sharp > 4000) break; }
+    for (this.sharp = 700; ; this.sharp *= 1.3) { keys = need(this.sharp); if (keys.size <= this.budget || this.sharp > 4000) break; }
     for (const [k, tex] of this.textures) if (!keys.has(k)) { this.gl?.deleteTexture(tex); this.textures.delete(k); }
     const todo = [...keys].filter(k => !this.textures.has(k)).sort((a, b) => a[0] - b[0]);
     let done = 0, failed = 0;

@@ -1,5 +1,6 @@
 import { parse, years, pickYear, findHome, findTrips, fillGaps, localMoves, countPlaces, Places } from './data.js';
 import { Scene, PALETTES, merc } from './scene.js';
+import { Land, needsLand, keepOnLand } from './land.js';
 import { TileMap, LOOKS } from './map.js';
 import { Painter, FONT_LIST } from './draw.js';
 
@@ -20,7 +21,50 @@ const player = { t: 0, on: !matchMedia('(prefers-reduced-motion: reduce)').match
 for (const a of document.querySelectorAll('[data-repo]')) { a.href = REPO; a.target = '_blank'; a.rel = 'noopener'; }
 for (const k of Object.keys(LOOKS)) $('look').append(new Option(k));
 
-function say(text, bad = false) { $('msg').textContent = text; $('msg').classList.toggle('bad', bad); }
+let hush;
+function say(text, bad = false) {
+  $('msg').textContent = text;
+  $('msg').classList.toggle('bad', bad);
+  clearTimeout(hush);
+  // On phones the message floats over the editor, so it must not stay.
+  if (phone.matches && document.body.classList.contains('editing')) hush = setTimeout(() => { $('msg').textContent = ''; }, bad ? 12000 : 6000);
+}
+
+// ---------- layout ----------
+const phone = matchMedia('(max-width: 820px)'), panels = [...document.querySelectorAll('.controls > details')], tabs = [...document.querySelectorAll('[data-tab]')];
+function openTab(i) {
+  tabs.forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+  panels.forEach((d, k) => { d.classList.toggle('active', k === i); if (phone.matches && k === i) d.open = true; });
+}
+tabs.forEach((b, i) => { b.onclick = () => { openTab(i); if (phone.matches) scrollTo({ top: 0 }); }; });
+openTab(0);
+function edit() {
+  if (document.body.classList.contains('editing')) return;
+  document.body.classList.add('editing');
+  if (phone.matches) scrollTo({ top: 0 });
+}
+$('try').onclick = edit;
+
+// Load a module again if the network drops it. A new address avoids a remembered failure.
+async function load(path) {
+  for (let i = 0; ; i++) {
+    try { return await import(i ? `${path}?again=${Date.now()}` : path); } catch (e) {
+      if (i === 3) throw e;
+      await new Promise(r => setTimeout(r, 400 * 2 ** i));
+    }
+  }
+}
+let maker = null;
+function getMaker() {
+  maker ??= Promise.all([load('./export.js'), load('../vendor/mediabunny.min.mjs')]);
+  maker.catch(() => { maker = null; });
+  return maker;
+}
+let land = null;
+async function getLand() {
+  land ??= fetch('data/land.txt').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(t => new Land(t));
+  try { return await land; } catch { land = null; return null; }
+}
 function loading(text) { $('loading').hidden = !text; if (text) $('loadtext').textContent = text; }
 
 // ---------- data ----------
@@ -38,8 +82,9 @@ function analyse(year) {
   // Only the town centre is used from here on, never the exact home.
   const centre = town?.p ?? home.map(v => Math.round(v * 10) / 10);
   fillGaps(trips, centre);
+  const fixed = needsLand(trips) ? getLand().then(l => l && keepOnLand(trips, l)) : null;
   trips.forEach(t => { t.on = !t.ongoing; t.vehicle = 'auto'; t.color = null; });
-  set = { tl, home, centre, trips, radius, year };
+  set = { fixed, tl, home, centre, trips, radius, year };
   const auto = { hook: `I thought I barely\ntravelled in ${year}…`, counterTitle: `TOTAL DISTANCE ${year}`, cardTitle: `TRAVELLED IN ${year}`, homeName: town?.name ?? '' };
   for (const [k, v] of Object.entries(auto)) if (!opt[k] || opt[k] === lastAuto[k]) opt[k] = v;
   lastAuto = auto;
@@ -88,12 +133,14 @@ async function rebuild() {
   const mine = ++turn, trips = set.trips.filter(t => t.on);
   $('make').disabled = true;
   if (!trips.length) { loading(set.trips.length ? 'Turn on at least one trip' : 'No trips to show'); return; }
+  if (!painter) loading('Loading the map');
+  await set.fixed;
+  if (mine !== turn) return;
   const c = countPlaces(set.tl, trips, set.home, places, set.radius);
   const region = c.countries.length > 1 ? [c.countries.length, 'COUNTRIES'] : [c.regions, c.countries[0] === 'IN' ? 'STATES & UTs' : 'REGIONS'];
   const stats = [[trips.length, trips.length > 1 ? 'TRIPS' : 'TRIP'], [c.places, 'PLACES'], region];
   // Trips that are switched off count nowhere, not even as local travel.
   const scene = new Scene(trips, set.centre, localMoves(set.tl, set.trips), stats, { ...opt, photo });
-  if (!painter) loading('Loading the map');
   const [failed] = await Promise.all([
     map.load(scene, p => { if (mine === turn && p < 1) loading(`Loading the map ${Math.round(p * 100)}%`); }),
     ...c.countries.filter(k => borderIndex.includes(k) && !borders.has(k)).map(async k => {
@@ -106,10 +153,12 @@ async function rebuild() {
   const h = Math.round(540 * scene.fmt.h / scene.fmt.w);
   if (view.height !== h) view.height = h;
   $('phone').classList.toggle('wide', opt.format !== '9:16');
+  $('phone').style.setProperty('--ar', scene.fmt.w / scene.fmt.h);
   $('lenout').textContent = `${Math.round(scene.duration)} s`;
   loading(null);
   if (failed) say('Part of the map did not load. Check your connection, then change any setting to try again.', true);
   $('make').disabled = false;
+  getMaker().catch(() => {});
   player.dirty = true;
 }
 
@@ -130,6 +179,7 @@ function tick(now) {
 }
 function play(on) { player.on = on; $('toggle').classList.toggle('paused', !on); $('toggle').setAttribute('aria-label', on ? 'Pause' : 'Play'); }
 $('toggle').onclick = () => play(!player.on);
+view.onclick = () => play(!player.on);
 $('seek').oninput = () => { play(false); if (painter) { player.t = $('seek').value / 1000 * painter.scene.duration; player.dirty = true; } };
 
 // ---------- controls ----------
@@ -174,7 +224,13 @@ async function take(f) {
   try {
     const text = await f.text();
     openTimeline(text, false);
-    if (set.trips.length) say(`Found ${set.trips.length} trips in ${set.year}. Rename them, switch them off or change anything below.`);
+    edit();
+    if (set.trips.length) {
+      const found = `Found ${set.trips.length} trips in ${set.year}.`;
+      say(phone.matches ? '' : `${found} Rename them, switch them off or change anything below.`);
+      $('samplenote').textContent = `${found} Change anything below.`;
+      $('samplenote').hidden = !phone.matches;
+    }
   } catch (e) { say(e.message, true); }
 }
 $('file').onchange = () => { take($('file').files[0]); $('file').value = ''; };
@@ -196,8 +252,11 @@ $('make').onclick = async () => {
   player.busy = true;
   const lock = await navigator.wakeLock?.request('screen').catch(() => null), t0 = performance.now();
   try {
-    const { encode } = await import('./export.js');
-    const out = await encode(painter, {
+    let parts;
+    try { parts = await getMaker(); } catch { throw new Error('the video tool did not load. Check your connection, turn off any ad blocker for this page, and press Make my video again.'); }
+    abort.signal.throwIfAborted();
+    const [{ encode }, lib] = parts;
+    const out = await encode(lib, painter, {
       height: +$('quality').value, fps: +$('fps').value, signal: abort.signal,
       onprogress: p => {
         $('bar').value = p;
@@ -224,7 +283,7 @@ $('make').onclick = async () => {
     $('result').play().catch(() => {});
   } catch (e) {
     box.close();
-    if (e.name !== 'AbortError') { console.error(e); say(`The video could not be made: ${e.message} Try 720p, or another browser.`, true); }
+    if (e.name !== 'AbortError') { console.error(e); say(`The video could not be made: ${e.message}${/did not load/.test(e.message) ? '' : ' Try 720p, or another browser.'}`, true); }
   } finally {
     lock?.release();
     player.busy = false;

@@ -31,6 +31,19 @@ for cc, v in lines.items():
     (WEB / f"data/borders/{cc}.json").write_text(json.dumps(v, separators=(",", ":")))
 (WEB / "data/borders/index.json").write_text(json.dumps(sorted(lines)))
 
+# Land grid (0.05 degree cells, 80 N to 60 S), as run lengths per row starting with sea.
+from rasterio.features import rasterize  # noqa: E402
+from rasterio.transform import from_origin  # noqa: E402
+import numpy as np  # noqa: E402
+
+polys = [(f["geometry"], 1) for f in basemap.natural_earth("ne_10m_land")["features"]]
+grid = rasterize(polys, out_shape=(2800, 7200), transform=from_origin(-180, 80, .05, .05)).astype("i1")
+runs = []
+for row in grid:
+    cuts = np.flatnonzero(np.diff(np.concatenate([[0], row])))
+    runs.append(" ".join(np.char.mod("%d", np.diff(np.concatenate([[0], cuts])))) if len(cuts) else "")
+(WEB / "data/land.txt").write_text("\n".join(runs))
+
 (WEB / "data/sample.json").write_text(json.dumps(make_sample.build(), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 for name in ("Inter-Medium", "Inter-SemiBold", "Inter-Bold", "InterDisplay-Bold"):

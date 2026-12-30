@@ -94,7 +94,7 @@ The video has no sound on purpose: add a trending song inside Instagram, where i
 ## How accurate is it?
 
 - Trip distance adds up straight lines between your GPS points, so real road distance is usually a bit higher. Travel around home uses Google's own figures. The total will differ from the one Google shows.
-- Where GPS dropped out, the drawn route borrows a road from your other trips when it can. Otherwise you see a straight line. This does not change the km.
+- Where GPS dropped out, the drawn route borrows a road from your other trips when it can. Otherwise you see a straight line. On the website, a road trip's gap that would cross the sea is led round the coast instead, which is a guess at the road. This does not change the km.
 - Vehicle types are Google's guesses.
 
 ## Known limits
