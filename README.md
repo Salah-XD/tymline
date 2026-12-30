@@ -6,7 +6,7 @@
 
 Turn your Google Maps Timeline into the vertical travel-map video that is all over Instagram, TikTok and YouTube Shorts. It is free, has no watermark, and works anywhere in the world.
 
-**👉 [Make yours in the browser](https://timeline-animator.vercel.app)**
+**👉 [Make yours in the browser](https://tymline.app)**
 
 <p align="center"><img src="docs/demo.gif" width="300" alt="Demo: glowing routes drawn over a satellite map of India with a running kilometre counter"></p>
 
@@ -24,7 +24,7 @@ Turn your Google Maps Timeline into the vertical travel-map video that is all ov
 
 ## Use the website
 
-**https://timeline-animator.vercel.app**
+**https://tymline.app**
 
 1. [Export your Timeline file](#get-your-timeline-file) from your phone.
 2. Drop it on the page. The preview shows your own trips at once.
