@@ -109,3 +109,13 @@ test('motion is smooth and the vehicle stays in frame', () => {
     }
   }
 });
+
+test('in January the year that just ended opens first', () => {
+  const at = iso => JSON.stringify({ semanticSegments: [...JSON.parse(sample).semanticSegments,
+    { startTime: iso, endTime: iso, visit: { topCandidate: { placeLocation: { latLng: '18.5204°, 73.8567°' } } } }] });
+  assert.equal(D.bestYear(D.parse(sample)), 2026);
+  assert.equal(D.bestYear(D.parse(at('2027-01-01T02:00:00.000+05:30'))), 2026); // still 2026 in UTC
+  assert.equal(D.bestYear(D.parse(at('2027-02-20T12:00:00.000+05:30'))), 2026);
+  assert.equal(D.bestYear(D.parse(at('2027-03-02T12:00:00.000+05:30'))), 2027);
+  assert.deepEqual(D.years(D.parse(at('2027-01-01T02:00:00.000+05:30'))), [2027, 2026]);
+});

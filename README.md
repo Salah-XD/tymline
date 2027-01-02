@@ -81,7 +81,7 @@ Three more made-up travellers are in [`examples/world`](examples/world): Europe 
 | `--seconds 28` | Aim for a video length |
 | `--hook 'line one\|line two\|big line'` | Change the opening text |
 | `--no-hook` | No opening text |
-| `--year 2025` | Pick a year (default: the latest) |
+| `--year 2025` | Pick a year (default: the latest; the one before it in January and February) |
 | `--style terrain` | Drawn terrain in place of satellite imagery |
 | `--home LAT,LNG` | Set home if it is detected wrongly |
 | `--home-radius 35` | How far from home a trip starts, in km |

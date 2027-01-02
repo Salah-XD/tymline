@@ -83,3 +83,11 @@ def test_via_bends_the_longest_gap():
     t = data.Trip(None, None, [], 0, "", [], [], [(10, 78), (10.1, 78), (12, 80)])
     data.add_via(t, [(11.5, 79.9), (10.5, 79)])
     assert t.route == [(10, 78), (10.1, 78), (10.5, 79), (11.5, 79.9), (12, 80)]
+
+
+@pytest.mark.parametrize("day, expected", [("2027-01-01T02:00:00.000+05:30", 2026), ("2027-03-02T12:00:00.000+05:30", 2027)])
+def test_january_opens_the_year_that_just_ended(tmp_path, day, expected):
+    content = make_sample.build()
+    content["semanticSegments"].append(
+        {"startTime": day, "endTime": day, "visit": {"topCandidate": {"placeLocation": {"latLng": "18.5204°, 73.8567°"}}}})
+    assert load(tmp_path, content)[1] == expected

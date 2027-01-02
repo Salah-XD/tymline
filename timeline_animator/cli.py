@@ -12,7 +12,7 @@ def parser():
         description="Turn your Google Maps Timeline export into a vertical travel-map video.")
     p.add_argument("timeline", help="Timeline.json (Android) or location-history.json (iPhone)")
     p.add_argument("-o", "--output", default="travel-map.mp4")
-    p.add_argument("--year", type=int, help="year to show (default: the latest in the file)")
+    p.add_argument("--year", type=int, help="year to show (default: the latest; the one before it in January and February)")
     p.add_argument("--list", action="store_true", help="print the trips and stop; makes no video")
     p.add_argument("--skip", type=int, action="append", default=[], metavar="N",
                    help="leave out trip N of --list (repeatable)")

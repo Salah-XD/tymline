@@ -1,4 +1,4 @@
-import { parse, years, pickYear, findHome, findTrips, fillGaps, localMoves, countPlaces, Places } from './data.js';
+import { parse, years, bestYear, pickYear, findHome, findTrips, fillGaps, localMoves, countPlaces, Places } from './data.js';
 import { Scene, PALETTES, merc } from './scene.js';
 import { Land, needsLand, keepOnLand } from './land.js';
 import { TileMap, LOOKS } from './map.js';
@@ -75,7 +75,9 @@ function openTimeline(text, sample) {
   if (!sample) edit(false);
   $('year').replaceChildren(...list.map(y => new Option(y)));
   $('samplenote').hidden = !sample;
-  analyse(list[0]);
+  const year = bestYear(all);
+  $('year').value = year;
+  analyse(year);
 }
 
 function analyse(year) {
@@ -210,8 +212,7 @@ $('controls').addEventListener('input', e => {
   rebuildSoon();
 });
 $('controls').onsubmit = e => e.preventDefault();
-$('year').onchange = () => analyse($('year').value);
-$('radius').onchange = () => analyse($('year').value);
+$('year').onchange = $('radius').onchange = () => { analyse($('year').value); if (!file.sample) found(); };
 $('photo').onchange = async () => {
   const f = $('photo').files[0];
   if (!f) return;
@@ -222,18 +223,19 @@ $('photo').onchange = async () => {
 $('nophoto').onclick = () => { photo = null; $('photo').value = ''; syncControls(); rebuild(); };
 $('reset').onclick = () => { opt = defaults(); lastAuto = {}; photo = null; $('photo').value = ''; $('radius').value = 35; analyse($('year').value); };
 
+function found() {
+  const n = set.trips.length, text = `Found ${n} trip${n === 1 ? '' : 's'} in ${set.year}.`;
+  if (n) say(phone.matches ? '' : `${text} Rename them, switch them off or change anything below.`);
+  $('samplenote').textContent = n ? `${text} Change anything below.` : `No trips in ${set.year}.`;
+  $('samplenote').hidden = !phone.matches;
+}
 async function take(f) {
   if (!f) return;
   say('Reading your timeline');
   try {
     const text = await f.text();
     openTimeline(text, false);
-    if (set.trips.length) {
-      const found = `Found ${set.trips.length} trips in ${set.year}.`;
-      say(phone.matches ? '' : `${found} Rename them, switch them off or change anything below.`);
-      $('samplenote').textContent = `${found} Change anything below.`;
-      $('samplenote').hidden = !phone.matches;
-    }
+    found();
   } catch (e) { say(e.message, true); }
 }
 $('file').onchange = () => { take($('file').files[0]); $('file').value = ''; };

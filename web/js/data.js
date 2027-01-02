@@ -64,6 +64,12 @@ export function years(tl) {
   return [...new Set(tl.points.map(q => yearOf(q.t, q.off)))].sort((a, b) => b - a);
 }
 
+// The year to open first: the newest, unless it has only just begun and there is an earlier one.
+export function bestYear(tl) {
+  const list = years(tl), last = tl.points.reduce((a, q) => Math.max(a, q.t + q.off * 60e3), -Infinity);
+  return list.length > 1 && new Date(last).getUTCMonth() < 2 ? list[1] : list[0];
+}
+
 export function pickYear(tl, year) {
   return {
     points: tl.points.filter(q => yearOf(q.t, q.off) === year).sort((x, y) => x.t - y.t),

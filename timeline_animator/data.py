@@ -84,7 +84,10 @@ def load(path, year=None):
                 tl.points += [(a, p), (b, p)]
     if not tl.points:
         raise ValueError("No location points found in this file.")
-    year = year or max(t for t, _ in tl.points).year
+    if not year:
+        # The newest year, unless it has only just begun and there is an earlier one.
+        last, seen = max(t for t, _ in tl.points), sorted({t.year for t, _ in tl.points})
+        year = seen[-2] if last.month < 3 and len(seen) > 1 else seen[-1]
     tl.points = sorted((q for q in tl.points if q[0].year == year), key=lambda q: q[0])
     tl.moves = sorted((m for m in tl.moves if m[0].year == year), key=lambda m: m[0])
     tl.visits = sorted((v for v in tl.visits if v[0].year == year), key=lambda v: v[0])
